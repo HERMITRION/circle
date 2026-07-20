@@ -75,6 +75,7 @@ private:
     boolean  m_bRecoveryGiveUp;        // 上限到達フラグ
 
     void BeginRecoveryBackoff (void);
+	void AbortActiveChannels (void);
 
 private:
 	boolean InitCore (void);

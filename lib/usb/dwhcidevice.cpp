@@ -220,6 +220,7 @@ void CDWHCIDevice::ReScanDevices (void)
     {
         if (EnableRootPort ())
         {
+			LOGNOTE ("EnableRootPort succeeded - proceeding to device Initialize");  // ← 追加
             m_bRootPortEnabled = TRUE;
 
             if (m_RootPort.Initialize ())
@@ -279,7 +280,6 @@ void CDWHCIDevice::BeginRecoveryBackoff (void)
 boolean CDWHCIDevice::UpdatePlugAndPlay (void)
 {
     boolean bResult = CUSBHostController::UpdatePlugAndPlay ();  // 既存のHot Plug処理は無変更
-	LOGNOTE ("UpdatePlugAndPlay: base call returned");   // NEW
 
     if (   !m_bRootPortEnabled
         && !m_bRecoveryGiveUp
@@ -293,7 +293,6 @@ boolean CDWHCIDevice::UpdatePlugAndPlay (void)
         }
     }
 
-	LOGNOTE ("UpdatePlugAndPlay: exit");   // NEW
     return bResult;
 }
 
@@ -394,6 +393,7 @@ void CDWHCIDevice::CancelDeviceTransactions (CUSBDevice *pUSBDevice)
 #ifdef USE_USB_SOF_INTR
 	m_TransactionQueue.FlushDevice (pUSBDevice);
 #endif
+	AbortActiveChannels ();
 }
 
 boolean CDWHCIDevice::DeviceConnected (void)
@@ -1702,6 +1702,35 @@ unsigned CDWHCIDevice::AllocateChannel (void)
 	m_ChannelSpinLock.Release ();
 	
 	return DWHCI_MAX_CHANNELS;
+}
+
+void CDWHCIDevice::AbortActiveChannels (void)
+{
+    for (unsigned nChannel = 0; nChannel < m_nChannels; nChannel++)
+    {
+        if (m_pStageData[nChannel] == 0)
+        {
+            continue;
+        }
+
+        // StartTransaction()と同じ作法：稼働中チャンネルをDisableし、
+        // HALTED割り込みを有効化する。あとはChannelInterruptHandlerの
+        // "!m_bRootPortEnabled" 分岐が自動的に後始末してくれる。
+        CDWHCIRegister Character (DWHCI_HOST_CHAN_CHARACTER (nChannel));
+        Character.Read ();
+        if (Character.IsSet (DWHCI_HOST_CHAN_CHARACTER_ENABLE))
+        {
+            Character.And (~DWHCI_HOST_CHAN_CHARACTER_ENABLE);
+            Character.Or (DWHCI_HOST_CHAN_CHARACTER_DISABLE);
+            Character.Write ();
+
+            CDWHCIRegister ChanInterruptMask (DWHCI_HOST_CHAN_INT_MASK (nChannel));
+            ChanInterruptMask.Set (DWHCI_HOST_CHAN_INT_HALTED);
+            ChanInterruptMask.Write ();
+        }
+        // すでにDisable済み（Enableビットが立っていない）場合は、
+        // 既に何らかの割り込みが来て処理待ちのはずなので何もしない
+    }
 }
 
 void CDWHCIDevice::FreeChannel (unsigned nChannel)

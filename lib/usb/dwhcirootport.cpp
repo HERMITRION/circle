@@ -108,7 +108,14 @@ boolean CDWHCIRootPort::RemoveDevice (void)
 {
     CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "RemoveDevice: disabling port");
     m_pHost->DisableRootPort (FALSE);
-    m_pHost->ResetRecoveryState ();
+
+	if (m_pDevice != 0)
+    {
+        CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "RemoveDevice: canceling transactions");
+        m_pHost->CancelDeviceTransactions (m_pDevice);   // ← 追加：進行中のチャンネルを解放してから削除する
+    }
+
+	m_pHost->ResetRecoveryState ();
 
     CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "RemoveDevice: deleting device");
     delete m_pDevice;
