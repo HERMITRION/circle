@@ -106,31 +106,36 @@ boolean CDWHCIRootPort::ReScanDevices (void)
 
 boolean CDWHCIRootPort::RemoveDevice (void)
 {
-	assert (m_pHost != 0);
-	m_pHost->DisableRootPort (FALSE);
+    CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "RemoveDevice: disabling port");
+    m_pHost->DisableRootPort (FALSE);
+    m_pHost->ResetRecoveryState ();
 
-	delete m_pDevice;
-	m_pDevice = 0;
+    CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "RemoveDevice: deleting device");
+    delete m_pDevice;
+    m_pDevice = 0;
 
-	return TRUE;
+    CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "RemoveDevice: done");
+    return TRUE;
 }
 
 void CDWHCIRootPort::HandlePortStatusChange (void)
 {
-	assert (m_pHost != 0);
+    assert (m_pHost != 0);
 
-	if (m_pHost->DeviceConnected ())
-	{
-		if (m_pDevice == 0)
-		{
-			m_pHost->ReScanDevices ();
-		}
-	}
-	else
-	{
-		if (m_pDevice != 0)
-		{
-			RemoveDevice ();
-		}
-	}
+    if (m_pHost->DeviceConnected ())
+    {
+        if (m_pDevice == 0)
+        {
+            m_pHost->ReScanDevices ();
+        }
+    }
+    else
+    {
+        if (m_pDevice != 0)
+        {
+            RemoveDevice ();
+            CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "HandlePortStatusChange: after RemoveDevice");
+        }
+    }
+    CLogger::Get ()->Write (FromDWHCIRoot, LogNotice, "HandlePortStatusChange: exit");
 }
